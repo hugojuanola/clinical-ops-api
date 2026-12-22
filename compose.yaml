@@ -21,6 +21,7 @@ services:
       postgres:
         condition: service_healthy
   api:
+    pull_policy: never
     image: localhost/clinical-ops-api:dev
     environment:
       DATABASE_URL: postgresql://clinical_app:${APP_PASSWORD}@postgres/postgres
