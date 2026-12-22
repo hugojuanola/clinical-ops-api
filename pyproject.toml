@@ -9,7 +9,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28", "pytest>=8", "ruff>=0.12", "mypy>=1.16"]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8",
+    "ruff>=0.12",
+    "mypy>=1.16",
+    "httpx2>=2.18.1",
+]
 
 [tool.ruff]
 line-length = 100
