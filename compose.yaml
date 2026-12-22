@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local postgres password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    image: localhost/clinical-ops-api:dev
+    build: .
+    command: ["python", "-m", "scripts.migrate"]
+    environment:
+      ADMIN_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres/postgres
+      APP_PASSWORD: ${APP_PASSWORD:?Set a local app password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    image: localhost/clinical-ops-api:dev
+    environment:
+      DATABASE_URL: postgresql://clinical_app:${APP_PASSWORD}@postgres/postgres
+      JWT_SECRET: ${JWT_SECRET:-development-only-change-before-use-unsafe}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - documents:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  pgdata:
+  documents:
