@@ -183,3 +183,35 @@ def test_private_access_logs_and_problem_details(
     metrics = client.get("/metrics").text
     assert marker not in metrics
     assert "clinical_requests_total" in metrics and "clinical_request_seconds_bucket" in metrics
+
+
+def test_concurrent_conditional_writes(client: TestClient) -> None:
+    id = patient(client)
+
+    def write(n: int) -> int:
+        response = client.put(
+            f"/patients/{id}",
+            headers={"If-Match": '"1"'},
+            json={**PATIENT, "name": f"Synthetic {n}"},
+        )
+        return response.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(write, [1, 2])) == [200, 412]
+    assert client.get("/audit/verify").json()["checked"] == 2
+
+
+def test_audit_failure_rolls_back_create_and_replay(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unavailable(*args: object) -> None:
+        raise RuntimeError("Simulated audit failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("clinical.service.record", unavailable)
+        failure = client.post("/patients", headers=KEY, json=PATIENT)
+        assert failure.status_code == 500
+        assert "Simulated" not in failure.text
+    assert client.get("/patients").json()["items"] == []
+    assert client.post("/patients", headers=KEY, json=PATIENT).status_code == 201
+    assert client.get("/audit").json()["items"][-1]["action"] == "create"

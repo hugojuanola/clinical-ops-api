@@ -90,7 +90,9 @@ def create(
 
 
 def invalidate(ctx: Context, id: UUID) -> None:
-    ctx.conn.execute(replays.update().where(replays.c.resource_id == id).values(body=None))
+    ctx.conn.execute(
+        replays.update().where(replays.c.resource_id == id).values(body=None, fingerprint=None)
+    )
 
 
 def replace(

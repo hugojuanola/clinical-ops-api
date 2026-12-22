@@ -128,3 +128,12 @@ def test_privileged_tampering_detected(client: TestClient, tenant: UUID, admin: 
         conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER immutable_events"))
     result = client.get("/audit/verify").json()
     assert result["valid"] is False and result["checked"] == 1
+
+
+def test_separate_audit_counters_and_unprovisioned_tenant(client: TestClient, other: UUID) -> None:
+    patient(client)
+    assert client.get("/audit").json()["items"][0]["seq"] == 1
+    assert client.get("/patients", headers=auth(uuid4())).status_code == 403
+    client.headers.update(auth(other))
+    patient(client)
+    assert client.get("/audit").json()["items"][0]["seq"] == 1

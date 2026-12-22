@@ -5,7 +5,7 @@ from uuid import UUID
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 
 from clinical.db import transaction
 
@@ -51,6 +51,8 @@ def require(permission: str) -> Callable[..., Iterator[Context]]:
         if permission not in PERMISSIONS.get(role, set()):
             raise HTTPException(403, "Permission denied")
         with transaction(request.app.state.engine, tenant) as conn:
+            if not conn.scalar(text("SELECT 1 FROM hospitals")):
+                raise HTTPException(403, "Permission denied")
             yield Context(conn, tenant, actor, request.state.request_id)
 
     return authorized

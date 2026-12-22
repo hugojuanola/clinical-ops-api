@@ -27,10 +27,12 @@ def record(ctx: Context, action: str, resource: str, resource_id: UUID | None = 
         text("SELECT pg_advisory_xact_lock(hashtextextended(:tenant,0))"),
         {"tenant": str(ctx.tenant)},
     )
-    previous = (
-        ctx.conn.scalar(select(events.c.digest).order_by(events.c.seq.desc()).limit(1)) or GENESIS
-    )
+    head = ctx.conn.execute(
+        select(events.c.seq, events.c.digest).order_by(events.c.seq.desc()).limit(1)
+    ).first()
+    seq, previous = (head[0] + 1, head[1]) if head else (1, GENESIS)
     payload = dict(
+        seq=seq,
         tenant_id=ctx.tenant,
         actor=ctx.actor,
         action=action,
@@ -72,9 +74,13 @@ def verify(ctx: Context = Depends(require("audit.read"), scope="function")) -> d
     ) as result:
         for row in result.mappings():
             payload = dict(row)
-            seq = payload.pop("seq")
+            seq = payload["seq"]
             saved = payload.pop("digest")
-            if payload.pop("previous") != previous or digest(previous, payload) != saved:
+            if (
+                seq != count + 1
+                or payload.pop("previous") != previous
+                or digest(previous, payload) != saved
+            ):
                 return {"valid": False, "brokenAt": seq, "checked": count}
             previous = saved
             count += 1

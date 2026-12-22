@@ -52,13 +52,13 @@ def upgrade() -> None:
         );
         CREATE TABLE replays (
             tenant_id uuid REFERENCES hospitals NOT NULL, key_hash text NOT NULL,
-            actor uuid NOT NULL, fingerprint text NOT NULL, resource_id uuid NOT NULL,
+            actor uuid NOT NULL, fingerprint text, resource_id uuid NOT NULL,
             body jsonb, PRIMARY KEY (tenant_id,key_hash)
         );
         CREATE INDEX replay_resource ON replays (tenant_id,resource_id);
         CREATE TABLE audit_events (
             tenant_id uuid REFERENCES hospitals NOT NULL,
-            seq bigint GENERATED ALWAYS AS IDENTITY, actor uuid NOT NULL,
+            seq bigint NOT NULL CHECK (seq > 0), actor uuid NOT NULL,
             action text NOT NULL, resource text NOT NULL, resource_id uuid,
             request_id uuid NOT NULL, occurred_at timestamptz NOT NULL,
             previous text NOT NULL, digest text NOT NULL, PRIMARY KEY (tenant_id,seq)
@@ -73,7 +73,7 @@ def upgrade() -> None:
         GRANT SELECT, INSERT ON patients, encounters, observations, documents,
             audit_events, replays TO clinical_app;
         GRANT UPDATE ON patients, encounters TO clinical_app;
-        GRANT UPDATE(body) ON replays TO clinical_app;
+        GRANT UPDATE(body,fingerprint) ON replays TO clinical_app;
         GRANT DELETE ON observations TO clinical_app;
     """)
     for table in ("encounters", "observations", "documents"):
